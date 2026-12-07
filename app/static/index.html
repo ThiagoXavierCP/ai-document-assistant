@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Document Assistant</title>
+  <style>
+    :root { --bg:#0d1117; --panel:#161b22; --line:#30363d; --text:#e6edf3; --muted:#8b949e; --accent:#1f6feb; --ok:#3fb950; --err:#f85149; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+    main { max-width: 880px; margin: 0 auto; padding: 32px 20px 64px; }
+    h1 { margin: 0 0 4px; font-size: 26px; }
+    p.lead { margin: 0 0 28px; color: var(--muted); }
+    section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px; margin-bottom: 20px; }
+    h2 { margin: 0 0 14px; font-size: 16px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    input[type=text], input[type=file] { flex: 1; min-width: 220px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
+    button { padding: 10px 18px; border-radius: 8px; border: 0; background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+    button:disabled { opacity: .5; cursor: progress; }
+    ul.docs { list-style: none; padding: 0; margin: 14px 0 0; }
+    ul.docs li { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); color: var(--muted); }
+    ul.docs li button { background: transparent; color: var(--err); padding: 4px 8px; }
+    .answer { white-space: pre-wrap; line-height: 1.6; margin-top: 16px; }
+    .status { margin-top: 10px; font-size: 14px; color: var(--muted); }
+    .status.err { color: var(--err); }
+    .cite { border-left: 3px solid var(--accent); padding: 6px 12px; margin: 10px 0; color: var(--muted); font-size: 14px; }
+    .cite b { color: var(--text); }
+  </style>
+</head>
+<body>
+<main>
+  <h1>AI Document Assistant</h1>
+  <p class="lead">Envie documentos e faça perguntas. As respostas trazem citações do trecho exato de onde a informação saiu.</p>
+
+  <section>
+    <h2>1. Documentos</h2>
+    <form id="upload" class="row">
+      <input type="file" name="file" accept=".pdf,.txt,.md" required>
+      <button type="submit">Enviar</button>
+    </form>
+    <div id="upload-status" class="status"></div>
+    <ul id="docs" class="docs"></ul>
+  </section>
+
+  <section>
+    <h2>2. Pergunta</h2>
+    <form id="ask" class="row">
+      <input type="text" name="question" placeholder="Ex.: Qual é o prazo de cancelamento do contrato?" minlength="3" required>
+      <button type="submit">Perguntar</button>
+    </form>
+    <div id="ask-status" class="status"></div>
+    <div id="answer" class="answer"></div>
+    <div id="citations"></div>
+  </section>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  function setStatus(el, text, isError = false) {
+    el.textContent = text;
+    el.className = "status" + (isError ? " err" : "");
+  }
+
+  async function errorText(res) {
+    try { const body = await res.json(); return typeof body.detail === "string" ? body.detail : "Requisição inválida."; }
+    catch { return `Erro HTTP ${res.status}`; }
+  }
+
+  async function loadDocuments() {
+    const res = await fetch("/documents");
+    const docs = await res.json();
+    const list = $("docs");
+    list.replaceChildren();
+    for (const doc of docs) {
+      const li = document.createElement("li");
+      const label = document.createElement("span");
+      label.textContent = `${doc.filename} · ${doc.chunk_count} trechos`;
+      const remove = document.createElement("button");
+      remove.textContent = "Remover";
+      remove.onclick = async () => { await fetch(`/documents/${doc.id}`, { method: "DELETE" }); loadDocuments(); };
+      li.append(label, remove);
+      list.append(li);
+    }
+  }
+
+  $("upload").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.target, button = form.querySelector("button");
+    button.disabled = true;
+    setStatus($("upload-status"), "Lendo e indexando o documento...");
+    try {
+      const res = await fetch("/documents", { method: "POST", body: new FormData(form) });
+      if (!res.ok) return setStatus($("upload-status"), await errorText(res), true);
+      const doc = await res.json();
+      setStatus($("upload-status"), `${doc.filename} indexado em ${doc.chunk_count} trechos.`);
+      form.reset();
+      loadDocuments();
+    } finally { button.disabled = false; }
+  });
+
+  $("ask").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.target, button = form.querySelector("button");
+    button.disabled = true;
+    $("answer").textContent = "";
+    $("citations").replaceChildren();
+    setStatus($("ask-status"), "Buscando nos documentos e gerando a resposta...");
+    try {
+      const res = await fetch("/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: form.question.value }),
+      });
+      if (!res.ok) return setStatus($("ask-status"), await errorText(res), true);
+      const data = await res.json();
+      setStatus($("ask-status"), "");
+      $("answer").textContent = data.answer;
+      for (const c of data.citations) {
+        const div = document.createElement("div");
+        div.className = "cite";
+        const title = document.createElement("b");
+        title.textContent = `[${c.source}] ${c.filename}${c.page ? `, página ${c.page}` : ""}`;
+        div.append(title, document.createElement("br"), `“${c.quote}”`);
+        $("citations").append(div);
+      }
+    } finally { button.disabled = false; }
+  });
+
+  loadDocuments();
+</script>
+</body>
+</html>
