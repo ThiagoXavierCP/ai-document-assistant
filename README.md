@@ -84,7 +84,23 @@ flowchart LR
 
 ## Como rodar
 
-Você precisa de uma chave da API da Anthropic, que pode ser criada em [console.anthropic.com](https://console.anthropic.com/).
+### Antes de começar: chave da API e custos
+
+As respostas são geradas pela **API da Anthropic, que é paga por uso**. Para fazer perguntas, você precisa de uma chave própria:
+
+1. Crie uma conta em [console.anthropic.com](https://console.anthropic.com/). Ela é separada da assinatura do claude.ai: um plano Pro ou Max **não** inclui uso da API.
+2. Adicione créditos pré-pagos em *Billing*. O uso é descontado desses créditos, e não há cobrança automática além deles, a menos que você ative a recarga automática.
+3. Gere uma chave em *API Keys* e coloque em `ANTHROPIC_API_KEY` no arquivo `.env`.
+
+| O que | Custo |
+|---|---|
+| Indexar documentos e fazer a busca (embeddings locais, PostgreSQL) | Grátis, roda na sua máquina |
+| Rodar os testes (`pytest`) | Grátis: usam dublês e não chamam a API |
+| Cada pergunta respondida pelo Claude | Cobrada por tokens. Na ordem de centavos de dólar com o modelo padrão (`claude-opus-5-5`); bem menos com `CLAUDE_MODEL=claude-haiku-5-5`. Preços atuais em [anthropic.com/pricing](https://www.anthropic.com/pricing) |
+
+**Sem chave, a aplicação funciona parcialmente:** ela sobe, aceita documentos e faz a busca. Só o `/ask` responde com um aviso pedindo a configuração da chave. Nada é enviado à Anthropic e nada é cobrado.
+
+> Se publicar esta aplicação na internet com a sua chave, cada pergunta de qualquer visitante é cobrada da sua conta. Defina um limite de gastos no Console antes.
 
 ### Com Docker (recomendado)
 
