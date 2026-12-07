@@ -31,11 +31,21 @@ def build_service(settings: Settings) -> tuple[DocumentService, object]:
 
         store = InMemoryVectorStore()
 
+    if settings.anthropic_api_key:
+        client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
+    else:
+        # A aplicação sobe mesmo sem chave: dá para indexar documentos e ver a busca.
+        # Só as perguntas respondem com um aviso pedindo a configuração.
+        logging.getLogger(__name__).warning(
+            "ANTHROPIC_API_KEY não definida: as perguntas não serão respondidas."
+        )
+        client = None
+
     service = DocumentService(
         store=store,
         embedder=FastEmbedEmbedder(settings.embedding_model, settings.embedding_dimension),
         generator=ClaudeAnswerGenerator(
-            anthropic.Anthropic(),
+            client,
             model=settings.claude_model,
             effort=settings.claude_effort,
             max_tokens=settings.max_answer_tokens,

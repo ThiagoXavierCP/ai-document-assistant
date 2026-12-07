@@ -20,7 +20,7 @@ services:
     environment:
       VECTOR_STORE: postgres
       DATABASE_URL: postgresql://postgres:postgres@db:5432/docs
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?Defina ANTHROPIC_API_KEY no arquivo .env}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     ports:
       - "8000:8000"
     depends_on:

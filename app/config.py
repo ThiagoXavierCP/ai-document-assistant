@@ -18,7 +18,8 @@ class Settings(BaseSettings):
     embedding_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
     embedding_dimension: int = 384
 
-    # Geração da resposta.
+    # Geração da resposta. A chave vem da variável ANTHROPIC_API_KEY (ou do .env).
+    anthropic_api_key: str | None = None
     claude_model: str = "claude-opus-5-5"
     claude_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
     max_answer_tokens: int = 4096

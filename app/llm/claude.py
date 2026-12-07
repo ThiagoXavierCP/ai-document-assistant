@@ -24,11 +24,16 @@ Você é um assistente que responde perguntas usando somente os documentos forne
 - Quando a pergunta pede uma lista, valores ou prazos, apresente-os de forma organizada.
 """
 
+MISSING_KEY_MESSAGE = (
+    "Chave da API da Anthropic não configurada. "
+    "Defina ANTHROPIC_API_KEY no arquivo .env e reinicie a aplicação."
+)
+
 
 class ClaudeAnswerGenerator:
     def __init__(
         self,
-        client: anthropic.Anthropic,
+        client: anthropic.Anthropic | None,
         model: str,
         effort: str = "medium",
         max_tokens: int = 4096,
@@ -39,6 +44,8 @@ class ClaudeAnswerGenerator:
         self._max_tokens = max_tokens
 
     def generate(self, question: str, sources: list[SearchResult]) -> GeneratedAnswer:
+        if self._client is None:
+            raise LLMError(MISSING_KEY_MESSAGE)
         try:
             response = self._client.beta.messages.create(
                 model=self._model,

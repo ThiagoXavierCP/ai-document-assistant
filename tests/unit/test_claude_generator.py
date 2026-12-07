@@ -97,6 +97,11 @@ def test_chama_a_api_com_modelo_esforco_e_fallback():
     assert answer.text == "30 dias[1]"
 
 
+def test_sem_chave_configurada_avisa_como_configurar():
+    with pytest.raises(LLMError, match="ANTHROPIC_API_KEY"):
+        ClaudeAnswerGenerator(None, model="m").generate("?", SOURCES)
+
+
 def test_recusa_do_modelo_vira_llm_error():
     client = MagicMock()
     client.beta.messages.create.return_value = _response([], stop_reason="refusal")
